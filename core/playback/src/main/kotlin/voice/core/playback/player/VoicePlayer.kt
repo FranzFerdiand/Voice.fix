@@ -17,6 +17,9 @@ import voice.core.analytics.api.Analytics
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
+import voice.core.data.ChapterId
+import voice.core.data.durationMs
+import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ChapterRepo
 import voice.core.data.store.AutoRewindAmountStore
@@ -52,6 +55,89 @@ class VoicePlayer(
   private val sleepTimer: SleepTimer,
   private val analytics: Analytics,
 ) : ForwardingPlayer(player) {
+
+  private var cachedChapter: Chapter? = null
+  private var cachedChapterId: ChapterId? = null
+
+  private fun getCurrentChapter(): Chapter? {
+    val currentMediaItem = player.currentMediaItem ?: return null
+    val mediaId = currentMediaItem.mediaId.toMediaIdOrNull() ?: return null
+    if (mediaId !is MediaId.Chapter) return null
+    
+    if (cachedChapterId == mediaId.chapterId) {
+      return cachedChapter
+    }
+    
+    return runBlocking {
+      chapterRepo.get(mediaId.chapterId)?.also {
+        cachedChapter = it
+        cachedChapterId = mediaId.chapterId
+      }
+    }
+  }
+
+  override fun getDuration(): Long {
+    val baseDuration = super.getDuration()
+    if (baseDuration == C.TIME_UNSET) return baseDuration
+    
+    val chapter = getCurrentChapter() ?: return baseDuration
+    val chapterMarks = chapter.chapterMarks
+    if (chapterMarks.size <= 1) return baseDuration
+    
+    val currentPosition = player.currentPosition.takeIf { it >= 0 } ?: return baseDuration
+    val currentMark = chapter.markForPosition(currentPosition)
+    return currentMark.durationMs
+  }
+
+  override fun getCurrentPosition(): Long {
+    val basePosition = super.getCurrentPosition()
+    if (basePosition == C.TIME_UNSET || basePosition < 0) return basePosition
+    
+    val chapter = getCurrentChapter() ?: return basePosition
+    val chapterMarks = chapter.chapterMarks
+    if (chapterMarks.size <= 1) return basePosition
+    
+    val currentMark = chapter.markForPosition(basePosition)
+    return basePosition - currentMark.startMs
+  }
+
+  override fun seekTo(positionMs: Long) {
+    scope.launch {
+      val chapter = getCurrentChapter()
+      if (chapter == null || chapter.chapterMarks.size <= 1) {
+        player.seekTo(positionMs)
+        return@launch
+      }
+      
+      val basePosition = player.currentPosition.takeIf { it >= 0 }
+      if (basePosition == null) {
+        player.seekTo(positionMs)
+        return@launch
+      }
+      
+      val currentMark = chapter.markForPosition(basePosition)
+      val absolutePosition = currentMark.startMs + positionMs
+      player.seekTo(absolutePosition.coerceIn(currentMark.startMs, currentMark.endMs))
+    }
+  }
+
+  override fun seekTo(
+    mediaItemIndex: Int,
+    positionMs: Long,
+  ) {
+    cachedChapter = null
+    cachedChapterId = null
+    player.seekTo(mediaItemIndex, positionMs)
+  }
+
+  override fun onMediaItemTransition(
+    mediaItem: MediaItem?,
+    reason: Int,
+  ) {
+    cachedChapter = null
+    cachedChapterId = null
+    super.onMediaItemTransition(mediaItem, reason)
+  }
 
   fun forceSeekToNext() {
     scope.launch {
