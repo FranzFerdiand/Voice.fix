@@ -17,6 +17,8 @@ import voice.core.analytics.api.Analytics
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
+import voice.core.data.ChapterId
+import voice.core.data.durationMs
 import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ChapterRepo
@@ -84,7 +86,7 @@ class VoicePlayer(
     
     val currentPosition = player.currentPosition.takeIf { it >= 0 } ?: return baseDuration
     val currentMark = chapter.markForPosition(currentPosition)
-    return currentMark.endMs - currentMark.startMs + 1
+    return currentMark.durationMs
   }
 
   override fun getCurrentPosition(): Long {

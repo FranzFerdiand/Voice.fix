@@ -1,6 +1,7 @@
 package voice.core.playback.di
 
 import android.content.Context
+import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -18,6 +19,7 @@ import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.Json
 import voice.core.playback.misc.VolumeGain
 import voice.core.playback.notification.MainActivityIntentProvider
 import voice.core.playback.player.DurationInconsistenciesUpdater
@@ -94,10 +96,10 @@ open class PlaybackModule {
         listOf(
           CommandButton.Builder()
             .setDisplayName(context.getString(StringsR.string.previous_track))
-            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, android.os.Bundle.EMPTY))
+            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, Bundle.EMPTY))
             .setIconResId(android.R.drawable.ic_media_previous)
-            .setExtras(android.os.Bundle().apply {
-              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, kotlinx.serialization.json.Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToPrevious))
+            .setExtras(Bundle().apply {
+              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToPrevious))
             })
             .build(),
           CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
@@ -112,10 +114,10 @@ open class PlaybackModule {
             .build(),
           CommandButton.Builder()
             .setDisplayName(context.getString(StringsR.string.next_track))
-            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, android.os.Bundle.EMPTY))
+            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, Bundle.EMPTY))
             .setIconResId(android.R.drawable.ic_media_next)
-            .setExtras(android.os.Bundle().apply {
-              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, kotlinx.serialization.json.Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToNext))
+            .setExtras(Bundle().apply {
+              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToNext))
             })
             .build(),
         ),
