@@ -17,6 +17,7 @@ import voice.core.analytics.api.Analytics
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
+import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ChapterRepo
 import voice.core.data.store.AutoRewindAmountStore
@@ -52,6 +53,45 @@ class VoicePlayer(
   private val sleepTimer: SleepTimer,
   private val analytics: Analytics,
 ) : ForwardingPlayer(player) {
+
+  override fun getDuration(): Long {
+    val baseDuration = super.getDuration()
+    if (baseDuration == C.TIME_UNSET) return baseDuration
+    
+    val currentMediaItem = player.currentMediaItem ?: return baseDuration
+    val chapter = runBlocking { currentMediaItem.chapter() } ?: return baseDuration
+    val currentPosition = player.currentPosition.takeIf { it >= 0 } ?: return baseDuration
+    val currentMark = chapter.markForPosition(currentPosition)
+    return currentMark.endMs - currentMark.startMs + 1
+  }
+
+  override fun getCurrentPosition(): Long {
+    val basePosition = super.getCurrentPosition()
+    if (basePosition == C.TIME_UNSET || basePosition < 0) return basePosition
+    
+    val currentMediaItem = player.currentMediaItem ?: return basePosition
+    val chapter = runBlocking { currentMediaItem.chapter() } ?: return basePosition
+    val currentMark = chapter.markForPosition(basePosition)
+    return basePosition - currentMark.startMs
+  }
+
+  override fun seekTo(positionMs: Long) {
+    scope.launch {
+      val currentMediaItem = player.currentMediaItem ?: return@launch player.seekTo(positionMs)
+      val chapter = currentMediaItem.chapter() ?: return@launch player.seekTo(positionMs)
+      val basePosition = player.currentPosition.takeIf { it >= 0 } ?: return@launch player.seekTo(positionMs)
+      val currentMark = chapter.markForPosition(basePosition)
+      val absolutePosition = currentMark.startMs + positionMs
+      player.seekTo(absolutePosition.coerceIn(currentMark.startMs, currentMark.endMs))
+    }
+  }
+
+  override fun seekTo(
+    mediaItemIndex: Int,
+    positionMs: Long,
+  ) {
+    player.seekTo(mediaItemIndex, positionMs)
+  }
 
   fun forceSeekToNext() {
     scope.launch {

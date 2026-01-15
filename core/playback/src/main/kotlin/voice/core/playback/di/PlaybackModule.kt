@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.SessionCommand
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -25,6 +26,7 @@ import voice.core.playback.player.VoicePlayer
 import voice.core.playback.player.onAudioSessionIdChanged
 import voice.core.playback.playstate.PlayStateDelegatingListener
 import voice.core.playback.playstate.PositionUpdater
+import voice.core.playback.session.CustomCommand
 import voice.core.playback.session.LibrarySessionCallback
 import voice.core.playback.session.PlaybackService
 import voice.core.strings.R as StringsR
@@ -90,6 +92,14 @@ open class PlaybackModule {
       .setSessionActivity(mainActivityIntentProvider.toCurrentBook())
       .setMediaButtonPreferences(
         listOf(
+          CommandButton.Builder()
+            .setDisplayName(context.getString(StringsR.string.previous_track))
+            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, android.os.Bundle.EMPTY))
+            .setIconResId(android.R.drawable.ic_media_previous)
+            .setExtras(android.os.Bundle().apply {
+              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, kotlinx.serialization.json.Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToPrevious))
+            })
+            .build(),
           CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
             .setDisplayName(context.getString(StringsR.string.rewind))
             .setPlayerCommand(Player.COMMAND_SEEK_BACK)
@@ -99,6 +109,14 @@ open class PlaybackModule {
             .setDisplayName(context.getString(StringsR.string.fast_forward))
             .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
             .setSlots(CommandButton.SLOT_FORWARD)
+            .build(),
+          CommandButton.Builder()
+            .setDisplayName(context.getString(StringsR.string.next_track))
+            .setSessionCommand(SessionCommand(CustomCommand.CUSTOM_COMMAND_ACTION, android.os.Bundle.EMPTY))
+            .setIconResId(android.R.drawable.ic_media_next)
+            .setExtras(android.os.Bundle().apply {
+              putString(CustomCommand.CUSTOM_COMMAND_EXTRA, kotlinx.serialization.json.Json.encodeToString(CustomCommand.serializer(), CustomCommand.ForceSeekToNext))
+            })
             .build(),
         ),
       )
